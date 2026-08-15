@@ -9,7 +9,7 @@ The initial prompt was the following:
 
 I ran the Qwen3.8 model on two Nvidia A5000s (total 48GB vram) with 131k context size quantized to fp8.
 
-This was not a one shot prompt. I used Cline in VSCode for the initial planning and subsequent execution.
+This was not a one shot prompt. I used [Cline](https://cline.bot/) in [VSCode](https://code.visualstudio.com/) for the initial planning and subsequent execution.
 
 Feel free to take this code and do what you wish with it.
 
