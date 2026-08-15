@@ -1,0 +1,222 @@
+/* PACMAN 2 — layout & styling */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: #04050e;
+  color: #e8e8f0;
+  font-family: "Lucida Console", "Cascadia Mono", Consolas, monospace;
+  overflow: hidden;
+}
+
+body::after {
+  /* subtle CRT scanlines */
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.12) 3px
+  );
+  z-index: 50;
+}
+
+#wrap {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+/* ---------- top bar ---------- */
+
+#topbar {
+  width: min(560px, 94vw);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #9aa2ff;
+}
+
+#topbar .hud { white-space: nowrap; }
+#topbar .hud span { color: #ffe600; font-weight: bold; }
+#topbar .hud:last-of-type span { color: #cfd4ff; }
+
+/* Hell difficulty: red HUD values + red Pac-Man lives (the Charger's red) */
+#topbar.hell .hud span { color: #ff0000; }
+#topbar.hell .life {
+  background: conic-gradient(from 55deg, transparent 0deg 70deg, #ff0000 70deg 360deg);
+  box-shadow: 0 0 6px rgba(255, 0, 0, 0.7);
+}
+
+#lives { display: flex; gap: 5px; align-items: center; }
+
+.life {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: conic-gradient(from 55deg, transparent 0deg 70deg, #ffe600 70deg 360deg);
+  box-shadow: 0 0 6px rgba(255, 230, 0, 0.7);
+}
+
+#muteBtn {
+  background: #10142e;
+  color: #e8e8f0;
+  border: 1px solid #2c3a8f;
+  border-radius: 6px;
+  font-size: 14px;
+  width: 32px;
+  height: 28px;
+  cursor: pointer;
+}
+#muteBtn:hover { border-color: #4a5cff; }
+#muteBtn.muted { color: #666a88; border-color: #333a5e; }
+
+/* ---------- stage ---------- */
+
+#stage {
+  position: relative;
+  width: min(560px, 94vw, calc((100vh - 130px) * 0.913));
+}
+
+#game {
+  display: block;
+  width: 100%;
+  aspect-ratio: 504 / 552;
+  background: #05060f;
+  border: 2px solid var(--maze-color, #1b2a8f);
+  border-radius: 8px;
+  /* --maze-color / --maze-glow are set per level from the maze colour
+     (js/main.js); the fallbacks are the classic blue. */
+  box-shadow: 0 0 24px var(--maze-glow, rgba(36, 56, 255, 0.35)), inset 0 0 40px rgba(10, 14, 60, 0.8);
+}
+
+/* ---------- overlay screens ---------- */
+
+.screen {
+  position: absolute;
+  inset: 2px;
+  border-radius: 6px;
+  background: rgba(4, 5, 14, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 20px;
+  z-index: 10;
+}
+
+.screen.hidden { display: none; }
+
+.screen h1 {
+  font-size: clamp(30px, 7vw, 44px);
+  color: #ffe600;
+  letter-spacing: 4px;
+  text-shadow: 0 0 18px rgba(255, 230, 0, 0.8), 0 0 40px rgba(255, 230, 0, 0.35);
+}
+
+.screen h1 .two { color: #ff4d6d; margin-left: 8px; text-shadow: 0 0 18px rgba(255, 77, 109, 0.8); }
+.screen h1.red { color: #ff4d4d; text-shadow: 0 0 18px rgba(255, 77, 77, 0.8); }
+.screen h1.white { color: #e8e8f0; text-shadow: 0 0 14px rgba(200, 210, 255, 0.7); }
+
+.screen .tag { color: #9aa2ff; font-size: 13px; letter-spacing: 2px; }
+.screen p { font-size: 14px; letter-spacing: 1px; color: #cfd4ff; }
+.screen p span { color: #ffe600; font-weight: bold; }
+
+.legend {
+  border: 1px solid #2c3a8f;
+  border-radius: 8px;
+  padding: 10px 16px;
+  background: rgba(16, 20, 46, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  max-width: 92%;
+}
+.legend h2 { font-size: 11px; color: #9aa2ff; letter-spacing: 3px; }
+.legend b { color: #fff; }
+
+.chip {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 7px;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
+}
+
+.ctrl { font-size: 11px; color: #7d84c0; letter-spacing: 1px; }
+
+/* ---------- difficulty selector (title screen) ---------- */
+
+.diff-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.diff-label {
+  font-size: 11px;
+  color: #9aa2ff;
+  letter-spacing: 3px;
+}
+.diff-btn {
+  background: #10142e;
+  color: #cfd4ff;
+  border: 1px solid #2c3a8f;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 1px;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s, box-shadow 0.12s;
+}
+.diff-btn:hover { border-color: #4a5cff; color: #fff; }
+.diff-btn.sel {
+  color: #ffe600;
+  border-color: #ffe600;
+  box-shadow: 0 0 10px rgba(255, 230, 0, 0.5);
+}
+
+.press {
+  font-size: 15px;
+  color: #fff;
+  letter-spacing: 3px;
+  animation: blink 1.1s steps(2, start) infinite;
+  margin-top: 6px;
+}
+
+@keyframes blink { to { visibility: hidden; } }
+
+/* ---------- bottom bar ---------- */
+
+#bottombar {
+  width: min(560px, 94vw);
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 1px;
+  opacity: 0.9;
+}
+#bottombar .lg { white-space: nowrap; }
+
+@media (max-width: 560px) {
+  #topbar { flex-wrap: wrap; font-size: 10px; justify-content: center; }
+  #bottombar { flex-wrap: wrap; justify-content: center; gap: 4px; }
+}

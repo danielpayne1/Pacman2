@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PACMAN 2</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="wrap">
+  <div id="topbar">
+    <div class="hud">SCORE <span id="score">0</span></div>
+    <div class="hud">HI&nbsp;SCORE <span id="hiscore">0</span></div>
+    <div class="hud">LEVEL <span id="level">1</span></div>
+    <div class="hud">SEED <span id="seed">----</span></div>
+    <div class="hud">DIFF <span id="diff">Medium</span></div>
+    <div id="lives"></div>
+    <button id="muteBtn" title="Mute (M)">&#128266;</button>
+  </div>
+
+  <div id="stage">
+    <canvas id="game" width="504" height="552"></canvas>
+
+    <div id="title" class="screen">
+      <h1>PACMAN<span class="two">2</span></h1>
+      <p class="tag">Random mazes &middot; Ghost powers</p>
+      <div class="legend">
+        <h2>GHOST POWERS &mdash; a random four of these eight roam each level</h2>
+        <p><span class="chip" style="background:#ff0000"></span><b>Charger</b> &mdash; Redline: dashes at 1.5&times; speed</p>
+        <p><span class="chip" style="background:#ffb8ff"></span><b>Stalker</b> &mdash; Phantom: passes straight through walls</p>
+        <p><span class="chip" style="background:#00ffff"></span><b>Blinker</b> &mdash; Blink: teleports next to you when you get close</p>
+        <p><span class="chip" style="background:#ffb852"></span><b>Wanderer</b> &mdash; Slow Field: plants a slowing zone where you stand</p>
+        <p><span class="chip" style="background:#00e676"></span><b>Cloaker</b> &mdash; Cloak: fades to invisible as it closes in</p>
+        <p><span class="chip" style="background:#9b59ff"></span><b>Sniper</b> &mdash; Blast: fires a dart at you (it phases through walls)</p>
+        <p><span class="chip" style="background:#ff2bd6"></span><b>Twin</b> &mdash; Twin: spawns a temporary decoy that runs the opposite way</p>
+        <p><span class="chip" style="background:#f2f2f7"></span><b>Warden</b> &mdash; Bulwark: immune to power pellets</p>
+      </div>
+      <div class="diff-row">
+        <span class="diff-label">DIFFICULTY</span>
+        <button class="diff-btn" data-diff="easy">EASY</button>
+        <button class="diff-btn sel" data-diff="medium">MEDIUM</button>
+        <button class="diff-btn" data-diff="hard">HARD</button>
+        <button class="diff-btn" data-diff="hell">HELL</button>
+      </div>
+      <p class="ctrl">ARROWS / WASD move &middot; ENTER start &middot; P pause &middot; M mute &middot; LEFT/RIGHT difficulty (title)</p>
+      <p class="press">PRESS ENTER TO PLAY</p>
+    </div>
+
+    <div id="gameover" class="screen hidden">
+      <h1 class="red">GAME OVER</h1>
+      <p>SCORE <span id="finalScore">0</span></p>
+      <p>BEST <span id="finalHi">0</span></p>
+      <p class="press">PRESS ENTER FOR TITLE</p>
+    </div>
+
+    <div id="paused" class="screen hidden">
+      <h1>PAUSED</h1>
+      <p class="press">PRESS P TO RESUME</p>
+    </div>
+  </div>
+
+  <div id="bottombar">
+    <span class="lg" style="color:#ff0000">Charger &middot; Redline</span>
+    <span class="lg" style="color:#ffb8ff">Stalker &middot; Phantom</span>
+    <span class="lg" style="color:#00ffff">Blinker &middot; Blink</span>
+    <span class="lg" style="color:#ffb852">Wanderer &middot; Slow Field</span>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/config.js"></script>
+<script src="js/maze.js"></script>
+<script src="js/pathfind.js"></script>
+<script src="js/entity.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/abilities.js"></script>
+<script src="js/ghost.js"></script>
+<script src="js/player.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

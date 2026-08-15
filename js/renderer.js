@@ -1,0 +1,341 @@
+(function (global) {
+  'use strict';
+  const P2 = (global.P2 = global.P2 || {});
+  const C = P2.C;
+  const U = P2.utils;
+  const T = C.TILE;
+
+  const R = {
+    canvas: null, ctx: null, mazeCanvas: null,
+
+    init: function (canvas) {
+      R.canvas = canvas;
+      R.ctx = canvas.getContext('2d');
+    },
+
+    // Pre-render walls/door/house to an offscreen canvas (once per level).
+    buildMaze: function (maze) {
+      const cv = document.createElement('canvas');
+      cv.width = C.W; cv.height = C.H;
+      const g = cv.getContext('2d');
+      const pal = maze.palette || C.PALETTES[0];
+      g.fillStyle = '#04060f';
+      g.fillRect(0, 0, C.W, C.H);
+
+      // house interior + door block
+      const h = maze.house;
+      g.fillStyle = '#0b0e20';
+      g.fillRect((h.c0) * T, h.r0 * T, (h.c1 - h.c0 + 1) * T, (h.r1 - h.r0 + 1) * T);
+
+      const isWall = function (c, r) {
+        if (c < 0 || c >= maze.COLS || r < 0 || r >= maze.ROWS) return false;
+        return maze.grid[r][c] === 0;
+      };
+
+      const segs = [];
+      const I = 3;
+      for (let r = 0; r < maze.ROWS; r++) {
+        for (let c = 0; c < maze.COLS; c++) {
+          if (!isWall(c, r)) continue;
+          const x0 = c * T, y0 = r * T;
+          if (!isWall(c, r - 1)) segs.push([x0 + I, y0 + I, x0 + T - I, y0 + I]);
+          if (!isWall(c, r + 1)) segs.push([x0 + I, y0 + T - I, x0 + T - I, y0 + T - I]);
+          if (!isWall(c - 1, r)) segs.push([x0 + I, y0 + I, x0 + I, y0 + T - I]);
+          if (!isWall(c + 1, r)) segs.push([x0 + T - I, y0 + I, x0 + T - I, y0 + T - I]);
+        }
+      }
+      const stroke = function (width, color) {
+        g.lineWidth = width;
+        g.lineCap = 'round';
+        g.strokeStyle = color;
+        g.beginPath();
+        for (const s of segs) { g.moveTo(s[0], s[1]); g.lineTo(s[2], s[3]); }
+        g.stroke();
+      };
+      stroke(7, U.hexToRgba(pal.maze, 0.22)); // glow
+      stroke(3, pal.maze);                    // core
+
+      // house door
+      const d = maze.door;
+      g.fillStyle = '#ff9ec3';
+      g.fillRect(d.c * T + 2, d.r * T + T / 2 - 3, T - 4, 6);
+
+      R.mazeCanvas = cv;
+    },
+
+    draw: function (game) {
+      if (!R.mazeCanvas || !game.maze) return;
+      const ctx = R.ctx;
+      const time = game.time;
+      ctx.drawImage(R.mazeCanvas, 0, 0);
+
+      const maze = game.maze;
+      const pal = maze.palette || C.PALETTES[0];
+
+      // ---- slow fields (under entities) ----
+      for (const gf of game.ghosts) {
+        const abs = [];
+        if (gf.ability) abs.push(gf.ability);
+        if (gf.ability2) abs.push(gf.ability2);
+        for (const a of abs) {
+          if (a.id !== 'slowfield' || a.active <= 0 || !a.data) continue;
+          const px = a.data.x * T + T / 2, py = a.data.y * T + T / 2;
+          const rr = a.data.radius * T * (0.92 + 0.08 * Math.sin(time * 5));
+          ctx.beginPath();
+          ctx.arc(px, py, rr, 0, Math.PI * 2);
+          // Tinted with the ghost's own colour (Wanderer's orange).
+          ctx.fillStyle = U.hexToRgba(gf.def.color, 0.14);
+          ctx.fill();
+          ctx.strokeStyle = U.hexToRgba(gf.def.color, 0.55);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      // ---- pellets ----
+      for (let r = 0; r < maze.ROWS; r++) {
+        for (let c = 0; c < maze.COLS; c++) {
+          if (maze.pellet[r][c]) {
+            ctx.beginPath();
+            ctx.arc(c * T + T / 2, r * T + T / 2, 2.6, 0, Math.PI * 2);
+            ctx.fillStyle = pal.pellet;
+            ctx.fill();
+          }
+          if (maze.power[r][c]) {
+            const pr = 6 + 1.6 * Math.sin(time * 6 + c + r);
+            ctx.beginPath();
+            ctx.arc(c * T + T / 2, r * T + T / 2, pr + 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = U.hexToRgba(pal.pellet, 0.25);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(c * T + T / 2, r * T + T / 2, pr, 0, Math.PI * 2);
+            ctx.fillStyle = pal.pellet;
+            ctx.fill();
+          }
+        }
+      }
+
+      // ---- blink effect rings ----
+      for (const e of game.effects) {
+        if (e.type !== 'blink') continue;
+        const k = e.t / e.dur;
+        ctx.beginPath();
+        ctx.arc(e.x * T + T / 2, e.y * T + T / 2, 6 + k * 2.4 * T, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(0,255,255,' + (1 - k).toFixed(3) + ')';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // ---- ghosts ----
+      const pp0 = game.player.pos();
+      const hell = game.difficulty === 'hell';
+      for (const gf of game.ghosts) {
+        const p = gf.mover.pos();
+        drawGhost(ctx, gf, p.x * T + T / 2, p.y * T + T / 2, time, pp0, hell);
+      }
+
+      // ---- projectiles (Sniper's darts) ----
+      for (const p of game.projectiles) {
+        const px = p.x * T + T / 2, py = p.y * T + T / 2;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-6, -2.5, 12, 5);
+        ctx.restore();
+      }
+
+      // ---- player ----
+      if (game.state !== 'dying' || game.stateTime < C.DEATH_TIME - 0.35) {
+        const p = game.player.pos();
+        drawPlayer(ctx, game, p.x * T + T / 2, p.y * T + T / 2, time);
+      }
+
+      // ---- particles ----
+      for (const p of game.particles) {
+        const k = 1 - p.t / p.dur;
+        ctx.globalAlpha = Math.max(0, k);
+        ctx.beginPath();
+        ctx.arc(p.x * T + T / 2, p.y * T + T / 2, p.size * k + 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // ---- score popups ----
+      for (const p of game.popups) {
+        const k = p.t / p.dur;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = '#7df9ff';
+        ctx.font = 'bold 12px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.text, p.x * T + T / 2, p.y * T - 4 - k * 14);
+      }
+      ctx.globalAlpha = 1;
+
+      // ---- ability name callouts ----
+      for (const e of game.effects) {
+        if (e.type !== 'name') continue;
+        const k = e.t / e.dur;
+        ctx.globalAlpha = Math.min(1, 2 * (1 - k));
+        ctx.fillStyle = e.color;
+        ctx.font = 'bold 11px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('! ' + e.text + ' !', e.x * T + T / 2, e.y * T - 14 - k * 12);
+      }
+      ctx.globalAlpha = 1;
+
+      // ---- fright timer bar ----
+      if (game.frightTime > 0 && game.frightMax > 0) {
+        const w = (C.W - 24) * (game.frightTime / game.frightMax);
+        ctx.fillStyle = 'rgba(255,210,63,0.9)';
+        ctx.fillRect(12, C.H - 7, w, 3);
+      }
+
+      // ---- state texts ----
+      ctx.textAlign = 'center';
+      if (game.state === 'ready') {
+        ctx.fillStyle = '#ffd23f';
+        ctx.font = 'bold 20px "Courier New", monospace';
+        ctx.fillText('READY!', C.W / 2, (maze.tunnelRow + 1.5) * T);
+      }
+      if (game.state === 'levelclear') {
+        const a = 0.28 * Math.abs(Math.sin(game.stateTime * 6));
+        ctx.fillStyle = 'rgba(120,170,255,' + a.toFixed(3) + ')';
+        ctx.fillRect(0, 0, C.W, C.H);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 20px "Courier New", monospace';
+        ctx.fillText('LEVEL CLEAR!', C.W / 2, (maze.tunnelRow + 1.5) * T);
+      }
+    }
+  };
+
+  function drawPlayer(ctx, game, x, y, time) {
+    const pm = game.player.mover;
+    let mouth;
+    if (game.state === 'dying') {
+      const k = U.clamp(game.stateTime / (C.DEATH_TIME - 0.35), 0, 1);
+      mouth = U.lerp(0.3, 1.0, k) * Math.PI;
+    } else if (!pm.stopped && pm.speed > 0) {
+      mouth = 0.3 * Math.PI * (0.35 + 0.65 * Math.abs(Math.sin(time * 9)));
+    } else {
+      mouth = 0.14 * Math.PI * (0.6 + 0.4 * Math.sin(time * 4));
+    }
+    const face = game.player.face;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, 9.5, face + mouth, face - mouth + Math.PI * 2);
+    ctx.closePath();
+    // Hell: Pac-Man is red (the Charger's red, matching the red HUD).
+    ctx.fillStyle = (game.difficulty === 'hell') ? '#ff0000' : '#ffe600';
+    ctx.fill();
+  }
+
+  function drawGhost(ctx, g, x, y, time, pp, hell) {
+    const ST = P2.ghost.ST;
+    const m = g.mover;
+    const abs = [];
+    if (g.ability) abs.push(g.ability);
+    if (g.ability2) abs.push(g.ability2);
+    const eyesOnly = g.state === ST.EYES;
+    const fright = g.state === ST.FRIGHTENED;
+    const dx = m.dir.x || 1, dy = m.dir.y;
+    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+    const ox = (dx / len) * 2, oy = (dy / len) * 2;
+    const r = 9.5;
+
+    if (eyesOnly) {
+      // Hell's eyes are black with a body-coloured iris.
+      if (hell) drawEyes(ctx, x, y, ox, oy, g.def.color, '#000000');
+      else drawEyes(ctx, x, y, ox, oy, '#9bf6ff');
+      return;
+    }
+
+    let body = g.def.color;
+    if (fright) body = (g.frightened < 2 && Math.floor(time * 4) % 2 === 0) ? '#ffffff' : '#2121ff';
+
+    // redline afterglow (either of the ghost's powers)
+    for (const a of abs) {
+      if (a.id === 'redline' && a.active > 0) {
+        const grad = ctx.createRadialGradient(x, y, 2, x, y, 16);
+        grad.addColorStop(0, 'rgba(255,90,0,0.55)');
+        grad.addColorStop(1, 'rgba(255,90,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.save();
+    for (const a of abs) {
+      if (a.id === 'phantom' && a.active > 0) ctx.globalAlpha = 0.55 + 0.2 * Math.sin(time * 12);
+      else if (a.id === 'cloak' && a.active > 0) {
+        // Fades out as it closes in: fully invisible within CLOAK_RADIUS
+        // tiles of the player, fully visible beyond CLOAK_FULL.
+        const dist = Math.sqrt(U.dist2(x / T - 0.5, y / T - 0.5, pp.x, pp.y));
+        ctx.globalAlpha = P2.abilities.cloakAlpha(dist);
+      }
+    }
+    if (g.isClone) ctx.globalAlpha = 0.7 + 0.2 * Math.sin(time * 8 + g.wobble);
+
+    ctx.beginPath();
+    ctx.moveTo(x - r, y + r);
+    ctx.lineTo(x - r, y - 1);
+    ctx.arc(x, y - 1, r, Math.PI, 0);
+    ctx.lineTo(x + r, y + r);
+    const bw = (2 * r) / 3;
+    const ph = Math.floor(time * 7 + g.wobble) % 2;
+    for (let i = 0; i < 3; i++) {
+      const x0 = x + r - i * bw;
+      ctx.quadraticCurveTo(x0 - bw / 2, y + r + ((i + ph) % 2 === 0 ? -4.5 : 4.5), x0 - bw, y + r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = body;
+    ctx.fill();
+
+    if (fright) {
+      // Hell's fright face keeps its black eyes (with a body-coloured iris).
+      const eyeFill = hell ? '#000000' : '#ffffff';
+      ctx.fillStyle = eyeFill;
+      ctx.beginPath(); ctx.arc(x - 3.5, y - 3, 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 3.5, y - 3, 1.9, 0, Math.PI * 2); ctx.fill();
+      if (hell) {
+        ctx.fillStyle = body;
+        ctx.beginPath(); ctx.arc(x - 3.5, y - 3, 0.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 3.5, y - 3, 0.9, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x - 4.5, y + 3.5);
+      for (let i = 0; i < 4; i++) {
+        ctx.lineTo(x - 4.5 + (i + 0.5) * 2.25, y + 3.5 + (i % 2 === 0 ? -2 : 2));
+      }
+      ctx.lineTo(x + 4.5, y + 3.5);
+      ctx.stroke();
+    } else {
+      if (hell) drawEyes(ctx, x, y, ox, oy, body, '#000000');
+      else drawEyes(ctx, x, y, ox, oy, '#10124a');
+    }
+    ctx.restore();
+  }
+
+  // eyeball: the white of the eye (default #ffffff; Hell uses black).
+  function drawEyes(ctx, x, y, ox, oy, pupil, eyeball) {
+    ctx.fillStyle = eyeball || '#ffffff';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(x + s * 3.6 + ox, y - 2.5 + oy, 3, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = pupil;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(x + s * 3.6 + ox * 1.6, y - 2.5 + oy * 1.6, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  P2.renderer = R;
+})(typeof window !== 'undefined' ? window : globalThis);
