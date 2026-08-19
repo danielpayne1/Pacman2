@@ -56,6 +56,8 @@ with touch:
 | Swipe up / down / left / right | Move |
 | Tap a difficulty / character button | Select it |
 | ⏸ button (top bar) | Pause / resume |
+| ✛ button (top bar) | Show / move the on-screen D-Pad |
+| Tap / hold a D-Pad arrow | Move |
 
  A swipe is any touch that moves more than ~24 px — the dominant axis decides
  the direction (a mostly-horizontal swipe turns left/right, a mostly-vertical
@@ -65,6 +67,13 @@ with touch:
  difficulty/character buttons and the collapsible "Ghost Powers" panel keep
  their own taps, and the on-screen ⏸ button pauses. Keyboard controls still
  work exactly as before, so desktop is unaffected.
+
+ There is also an optional **on-screen D-Pad**: the ✛ button in the top bar
+ cycles it — first press shows a transparent D-Pad in the bottom-right corner,
+ the next moves it to the bottom-left, and the next hides it again. Tap or
+ hold an arrow to move (holding keeps Pac-Man heading that way, like holding a
+ key; a quick tap turns for the ~0.5 s input-buffer window). It works with both
+ touch and mouse, and swipes / keyboard keep working alongside it.
 
  Direction input is buffered for a short window (~0.5 s), so a turn can be
 pre-pressed just before a junction; a stale tap expires instead of firing as a

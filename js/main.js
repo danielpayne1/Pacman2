@@ -465,6 +465,46 @@
       });
     }
 
+    // On-screen D-Pad (topbar toggle). Cycles: off -> bottom-right ->
+    // bottom-left -> off -> ...
+    const dpad = document.getElementById('dpad');
+    const dpadBtn = document.getElementById('dpadBtn');
+    if (dpad && dpadBtn) {
+      let dpadState = 0; // 0 = off, 1 = bottom-right, 2 = bottom-left
+      dpadBtn.addEventListener('click', function () {
+        dpadState = (dpadState + 1) % 3;
+        const on = dpadState !== 0;
+        const left = dpadState === 2;
+        dpad.classList.toggle('visible', on);
+        dpad.classList.toggle('left', left);
+        dpad.setAttribute('aria-hidden', on ? 'false' : 'true');
+        dpadBtn.classList.toggle('on', on);
+      });
+    }
+
+    // D-Pad arrows: hold to keep heading that way, release to stop (a quick
+    // tap turns for the ~0.5s input-buffer window). Pointer events cover both
+    // mouse and touch. These are <button>s, so the #stage touch handler
+    // already ignores them (no accidental swipe / tap-to-start).
+    const dpadArrows = document.querySelectorAll('#dpad .pad button');
+    for (const b of dpadArrows) {
+      const dir = b.dataset.dir;
+      const down = function (e) {
+        e.preventDefault();
+        P2.audio.unlock();
+        P2.input.pressDirection(dir);
+        b.classList.add('active');
+      };
+      const up = function () {
+        P2.input.releaseDirection(dir);
+        b.classList.remove('active');
+      };
+      b.addEventListener('pointerdown', down);
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointerleave', up);
+      b.addEventListener('pointercancel', up);
+    }
+
     // On small screens, start the ghost-power legend collapsed to save space
     // (the user can expand it by tapping the header).
     const legend = document.querySelector('#title .legend');

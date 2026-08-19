@@ -140,6 +140,20 @@
       desired = null;
       for (const k in held) held[k] = false;
     },
+    // Programmatic direction input (the on-screen D-Pad). Reuses the same
+    // desired/buffer machinery as a keypress: pressDirection sets the heading
+    // and marks a synthetic "held" key so the direction stays valid while the
+    // pad is held; releaseDirection drops it (leaving the 0.5s buffer window).
+    pressDirection: function (name) {
+      const d = E.DIRS[name];
+      if (!d) return;
+      desired = { x: d.x, y: d.y };
+      pressedAt = performance.now() / 1000;
+      held['__dpad_' + name] = true;
+    },
+    releaseDirection: function (name) {
+      held['__dpad_' + name] = false;
+    },
     on: function (ev, fn) { cbs[ev] = fn; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

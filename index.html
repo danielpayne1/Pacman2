@@ -16,6 +16,7 @@
     <div class="hud">DIFF <span id="diff">Medium</span></div>
     <div id="lives"></div>
     <button id="pauseBtn" title="Pause (P)">&#10074;&#10074;</button>
+    <button id="dpadBtn" title="Toggle D-Pad">&#10010;</button>
     <button id="muteBtn" title="Mute (M)">&#128266;</button>
   </div>
 
@@ -67,6 +68,15 @@
     <div id="paused" class="screen hidden">
       <h1>PAUSED</h1>
       <p class="press">PRESS P TO RESUME</p>
+    </div>
+
+    <div id="dpad" aria-hidden="true">
+      <div class="pad">
+        <button data-dir="up" class="dpad-up" aria-label="Up"></button>
+        <button data-dir="left" class="dpad-left" aria-label="Left"></button>
+        <button data-dir="right" class="dpad-right" aria-label="Right"></button>
+        <button data-dir="down" class="dpad-down" aria-label="Down"></button>
+      </div>
     </div>
   </div>
 

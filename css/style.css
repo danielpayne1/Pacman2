@@ -71,7 +71,7 @@ body::after {
   display: block;
 }
 
- #pauseBtn, #muteBtn {
+ #pauseBtn, #dpadBtn, #muteBtn {
    background: #10142e;
    color: #e8e8f0;
    border: 1px solid #2c3a8f;
@@ -83,7 +83,8 @@ body::after {
    padding: 0;
    line-height: 1;
  }
- #pauseBtn:hover, #muteBtn:hover { border-color: #4a5cff; }
+ #pauseBtn:hover, #dpadBtn:hover, #muteBtn:hover { border-color: #4a5cff; }
+ #dpadBtn.on { color: #ffe600; border-color: #ffe600; box-shadow: 0 0 10px rgba(255, 230, 0, 0.5); }
  #muteBtn.muted { color: #666a88; border-color: #333a5e; }
 
 /* ---------- stage ---------- */
@@ -271,6 +272,77 @@ body::after {
 
 @keyframes blink { to { visibility: hidden; } }
 
+/* ---------- on-screen D-Pad (toggleable, transparent) ---------- */
+
+#dpad {
+  position: absolute;
+  inset: 2px;
+  display: none;
+  pointer-events: none; /* only the arrow buttons capture touches */
+  z-index: 15;
+}
+#dpad.visible { display: block; }
+
+#dpad .pad {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  width: 132px;
+  height: 132px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 6px;
+  opacity: 0.5;
+}
+/* Swapped to the bottom-left. */
+#dpad.left .pad { right: auto; left: 12px; }
+
+#dpad .pad button {
+  pointer-events: auto;
+  background: rgba(16, 20, 46, 0.55);
+  border: 1px solid rgba(120, 140, 255, 0.5);
+  border-radius: 10px;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+/* Arrows are CSS triangles (not unicode glyphs) so all four are the same
+   size — glyph widths vary by font and direction. Each is one coloured
+   border with the other three transparent. */
+#dpad .pad button::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+.dpad-up::before    { border-width: 0 11px 16px 11px;   border-color: transparent transparent #cfd4ff transparent; }
+.dpad-down::before  { border-width: 16px 11px 0 11px;   border-color: #cfd4ff transparent transparent transparent; }
+.dpad-left::before  { border-width: 11px 16px 11px 0;   border-color: transparent #cfd4ff transparent transparent; }
+.dpad-right::before { border-width: 11px 0 11px 16px;   border-color: transparent transparent transparent #cfd4ff; }
+.dpad-up:active::before,
+.dpad-up.active::before    { border-color: transparent transparent #ffe600 transparent; }
+.dpad-down:active::before,
+.dpad-down.active::before  { border-color: #ffe600 transparent transparent transparent; }
+.dpad-left:active::before,
+.dpad-left.active::before  { border-color: transparent #ffe600 transparent transparent; }
+.dpad-right:active::before,
+.dpad-right.active::before { border-color: transparent transparent transparent #ffe600; }
+#dpad .pad button:active,
+#dpad .pad button.active {
+  background: rgba(255, 230, 0, 0.35);
+  border-color: #ffe600;
+}
+.dpad-up    { grid-column: 2; grid-row: 1; }
+.dpad-left  { grid-column: 1; grid-row: 2; }
+.dpad-right { grid-column: 3; grid-row: 2; }
+.dpad-down  { grid-column: 2; grid-row: 3; }
+
 /* ---------- bottom bar ---------- */
 
 #bottombar {
@@ -316,7 +388,11 @@ body::after {
   #bottombar { flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 9px; }
   #fruitbar { flex-wrap: wrap; gap: 8px; }
 
-  #pauseBtn, #muteBtn { width: 40px; height: 36px; font-size: 16px; }
+  #pauseBtn, #dpadBtn, #muteBtn { width: 40px; height: 36px; font-size: 16px; }
+
+  #dpad .pad { width: 156px; height: 156px; gap: 8px; bottom: 10px; right: 10px; opacity: 0.55; }
+  #dpad.left .pad { right: auto; left: 10px; }
+  #dpad .pad button { font-size: 24px; }
 
   /* flex-start (not center): when the legend is taller than the short,
      portrait canvas, `center` would clip the top and it couldn't be scrolled
