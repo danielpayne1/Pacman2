@@ -22,6 +22,7 @@
     lives: C.START_LIVES,
     level: 1,
     difficulty: 'medium',   // easy | medium | hard | hell (title screen)
+    skin: C.DEFAULT_SKIN,   // pacman | msspacman | pacmanjr (title screen)
     paletteIdx: -1,
     frightTime: 0,
     frightMax: 1,
@@ -35,6 +36,9 @@
     popups: [],
     projectiles: [],
     extraLifeGiven: false,
+    fruit: null,       // active fruit { def, x, y, t, dur } or null
+    fruitIdx: 0,       // how many fruits spawned this level (0, 1, or 2)
+    pelletsTotal: 0,   // total pellets in the level (for fruit thresholds)
     pausedFrom: 'playing'
   };
 
@@ -65,6 +69,14 @@
     P2.ui.setDifficulty(d);
   }
 
+  // Change the selected skin (title screen). Applies immediately so the
+  // title preview and the HUD lives update, and is kept for the next game.
+  function setSkin(s) {
+    if (C.SKIN_ORDER.indexOf(s) === -1) return;
+    game.skin = s;
+    P2.ui.setSkin(s);
+  }
+
   function newGame() {
     game.rng = U.mulberry32((Math.random() * 0xFFFFFFFF) | 0);
     game.baseSeed = (Math.random() * 0xFFFFFFFF) | 0;
@@ -90,6 +102,10 @@
     R.buildMaze(game.maze);
     resetPositions();
     P2.ui.setLineup(game.ghosts);
+    P2.ui.setFruit(game.level);
+    game.pelletsTotal = game.maze.pelletCount;
+    game.fruit = null;
+    game.fruitIdx = 0;
     game.state = 'ready';
     game.stateTime = 0;
     game.modeTimer = 0;
@@ -115,6 +131,7 @@
       return P2.ghost.makeGhost(def, SLOT_MAP[i], i === 1, game.maze, game.rng, game.difficulty, extra);
     });
     game.frightTime = 0;
+    game.fruit = null; // the fruit vanishes when you die (classic)
     game.effects = [];
     game.particles = [];
     game.popups = [];
@@ -134,7 +151,9 @@
     game.score += n;
     if (!game.extraLifeGiven && game.score >= C.EXTRA_LIFE_PTS) {
       game.extraLifeGiven = true;
-      game.lives++;
+      game.lives = Math.min(C.MAX_LIVES, game.lives + 1);
+      const pp = game.player.pos();
+      game.popups.push({ x: pp.x, y: pp.y, text: '1UP', t: 0, dur: 1.4 });
       P2.audio.sfx.extraLife();
     }
     if (game.score > P2.ui.getHigh(game.difficulty)) P2.ui.setHigh(game.difficulty, game.score);
@@ -163,6 +182,7 @@
       maze.pelletCount--;
       addScore(C.PELLET_PTS);
       P2.audio.sfx.pellet();
+      P2.fruit.onDotEaten(game);
       if (maze.pelletCount <= 0) {
         game.state = 'levelclear';
         game.stateTime = 0;
@@ -210,6 +230,7 @@
     game.modeTimer += dt;
     game.mode = (game.frightTime > 0) ? 'chase' : currentMode();
     if (game.frightTime > 0) game.frightTime = Math.max(0, game.frightTime - dt);
+    P2.fruit.updateFruit(game, dt);
     const anyFright = game.ghosts.some(function (g) { return g.state === ST.FRIGHTENED; });
     P2.audio.setBgmMode(anyFright ? 'fright' : 'normal');
 
@@ -228,6 +249,16 @@
     }
     eatAt(game.player.tile());
     if (game.state !== 'playing') return; // level clear happened mid-eat
+
+    // fruit collection
+    const ft = game.player.tile();
+    const fd = P2.fruit.collectFruit(game, ft.x, ft.y);
+    if (fd) {
+      addScore(fd.pts);
+      game.popups.push({ x: ft.x, y: ft.y, text: String(fd.pts), t: 0, dur: 0.9 });
+      burst(ft.x, ft.y, '#ffd23f', 10);
+      P2.audio.sfx.fruit();
+    }
 
     // projectiles (Sniper's darts — they phase through walls)
     const pp0 = game.player.pos();
@@ -397,11 +428,49 @@
       setDifficulty(order[i]);
       P2.audio.sfx.select();
     });
+    P2.input.on('skin', function (dir) {
+      // Up/down on the title screen cycles the skin.
+      if (game.state !== 'title') return;
+      const order = C.SKIN_ORDER;
+      let i = order.indexOf(game.skin) + dir;
+      i = (i + order.length) % order.length;
+      setSkin(order[i]);
+      P2.audio.sfx.select();
+    });
     P2.input.on('pause', function () {
       if (game.state === 'paused') doResume();
       else doPause();
     });
     P2.input.on('mute', function () { P2.ui.toggleMute(); });
+    // Tap (touch) mirrors the keyboard "start" key and also resumes a pause.
+    P2.input.on('tap', function () {
+      if (game.state === 'title') {
+        newGame();
+        P2.ui.show(null);
+      } else if (game.state === 'gameover') {
+        game.state = 'title';
+        game.stateTime = 0;
+        P2.ui.show('title');
+      } else if (game.state === 'paused') {
+        doResume();
+      }
+    });
+
+    // On-screen PAUSE button (topbar) for touch devices.
+    const pauseBtn = document.getElementById('pauseBtn');
+    if (pauseBtn) {
+      pauseBtn.addEventListener('click', function () {
+        if (game.state === 'paused') doResume();
+        else doPause();
+      });
+    }
+
+    // On small screens, start the ghost-power legend collapsed to save space
+    // (the user can expand it by tapping the header).
+    const legend = document.querySelector('#title .legend');
+    if (legend && window.matchMedia && window.matchMedia('(max-width: 560px)').matches) {
+      legend.removeAttribute('open');
+    }
 
     // Clicking a difficulty button on the title screen also selects it.
     const diffBtns = document.querySelectorAll('#title .diff-btn');
@@ -412,11 +481,21 @@
         P2.audio.sfx.select();
       });
     }
+    // Clicking a skin button on the title screen also selects it.
+    const skinBtns = document.querySelectorAll('#title .skin-btn');
+    for (const b of skinBtns) {
+      b.addEventListener('click', function () {
+        if (game.state !== 'title') return;
+        setSkin(b.dataset.skin);
+        P2.audio.sfx.select();
+      });
+    }
 
     window.addEventListener('blur', function () { doPause(); });
 
     P2.ui.show('title');
     P2.ui.setDifficulty(game.difficulty);
+    P2.ui.setSkin(game.skin);
     P2.ui.setHud(0, 1, game.maze.seed, C.START_LIVES);
     requestAnimationFrame(frame);
   }

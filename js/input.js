@@ -8,9 +8,11 @@
   // tap can therefore pre-turn at the next junction, but a stale tap can
   // never fire as a surprise turn seconds later.
   const BUFFER_TIME = 0.5;
+  const SWIPE_THRESHOLD = 24; // px; a touch that moves less than this is a tap
 
   let desired = null;   // {x, y} of the most recent direction press
   let pressedAt = 0;    // performance.now()/1000 of that press
+  let touchStart = null;// {x, y, target} of the active touch
   const held = {};      // e.key -> true while that key is down
   const cbs = {};
 
@@ -25,6 +27,18 @@
     return false;
   }
 
+  // Resolve a touch gesture into a tap or a movement direction. A touch that
+  // moves less than SWIPE_THRESHOLD is a tap; otherwise the dominant axis
+  // decides the direction (reusing the shared DIRS vectors).
+  function resolveSwipe(x0, y0, x1, y1) {
+    const dx = x1 - x0, dy = y1 - y0;
+    if (Math.hypot(dx, dy) < SWIPE_THRESHOLD) return { type: 'tap' };
+    if (Math.abs(dx) > Math.abs(dy)) {
+      return { type: 'dir', dir: dx > 0 ? E.DIRS.right : E.DIRS.left };
+    }
+    return { type: 'dir', dir: dy > 0 ? E.DIRS.down : E.DIRS.up };
+  }
+
   function init() {
     window.addEventListener('keydown', function (e) {
       if (KEYS[e.key]) {
@@ -33,11 +47,15 @@
         held[e.key] = true;
         desired = { x: E.DIRS[KEYS[e.key]].x, y: E.DIRS[KEYS[e.key]].y };
         pressedAt = performance.now() / 1000;
-        // Left/right double as "cycle difficulty" on the title screen
-        // (the handler in js/main.js ignores this off-title).
+        // Left/right double as "cycle difficulty" and up/down as "cycle
+        // skin" on the title screen (the handlers in js/main.js ignore
+        // these off-title).
         const dn = KEYS[e.key];
         if ((dn === 'left' || dn === 'right') && cbs.select) {
           cbs.select(dn === 'right' ? 1 : -1);
+        }
+        if ((dn === 'up' || dn === 'down') && cbs.skin) {
+          cbs.skin(dn === 'down' ? 1 : -1);
         }
         return;
       }
@@ -67,10 +85,40 @@
     });
     // Unlock audio on the first pointer gesture (browsers require a gesture).
     window.addEventListener('pointerdown', function () { P2.audio.unlock(); });
+
+    // ---- touch: tap to select/play, swipe to move ----
+    const stage = document.getElementById('stage');
+    if (stage) {
+      stage.addEventListener('touchstart', function (e) {
+        P2.audio.unlock();
+        const t = e.changedTouches[0];
+        if (t) touchStart = { x: t.clientX, y: t.clientY, target: e.target };
+      }, { passive: true });
+      stage.addEventListener('touchend', function (e) {
+        if (!touchStart) return;
+        const start = touchStart;
+        touchStart = null;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        // Let the title's difficulty/character buttons and the collapsible
+        // "Ghost Powers" <details> handle their own taps (the <summary>
+        // toggles natively); a tap inside them must not also start the game.
+        if (start.target && start.target.closest &&
+            (start.target.closest('button') || start.target.closest('details'))) return;
+        const res = resolveSwipe(start.x, start.y, t.clientX, t.clientY);
+        if (res.type === 'tap') {
+          if (cbs.tap) cbs.tap();
+        } else {
+          desired = res.dir;
+          pressedAt = performance.now() / 1000;
+        }
+      }, { passive: true });
+    }
   }
 
   P2.input = {
     init: init,
+    resolveSwipe: resolveSwipe,
     desired: function () {
       if (!desired) return null;
       if (anyHeld()) return desired;

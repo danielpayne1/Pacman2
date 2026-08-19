@@ -1,6 +1,6 @@
 # Disclaimer
-The following repository was entirely created by Qwen3.8 27B W4A16 AWQ.
-The model can be downloaded from huggingface [here](https://huggingface.co/philbert440/Qwen3.8-27B-W4A16-AWQ).
+The following repository was entirely created by Qwen3.8 27B FP8.
+The model can be downloaded from huggingface [here](https://huggingface.co/Qwen/Qwen3.8-27B-FP8).
 
 This was an experiment in giving Qwen3.8 vague prompts and hazy requirements.
 
@@ -42,8 +42,29 @@ python -m http.server 8000
 | P | Pause |
 | M | Mute |
 | Left / Right (title) | Cycle difficulty |
+| Up / Down (title) | Cycle character (skin) |
 
-Direction input is buffered for a short window (~0.5 s), so a turn can be
+### Mobile / tablet
+
+On touch devices the layout adapts (bigger tap targets, safe-area insets for
+notches, a scrollable title screen, and a compact HUD) and you control the game
+with touch:
+
+| Gesture | Action |
+|---|---|
+| Tap | Start / return to title / resume pause |
+| Swipe up / down / left / right | Move |
+| Tap a difficulty / character button | Select it |
+| ⏸ button (top bar) | Pause / resume |
+
+ A swipe is any touch that moves more than ~24 px — the dominant axis decides
+ the direction (a mostly-horizontal swipe turns left/right, a mostly-vertical
+ one turns up/down). A touch that moves less than that is a tap. The title's
+ difficulty/character buttons keep their own taps, and the on-screen ⏸ button
+ pauses. Keyboard controls still work exactly as before, so desktop is
+ unaffected.
+
+ Direction input is buffered for a short window (~0.5 s), so a turn can be
 pre-pressed just before a junction; a stale tap expires instead of firing as a
 surprise turn later. Pressing the opposite direction reverses instantly, even
 mid-corridor. If you walk into a dead end you stop — press the reverse key to
@@ -60,6 +81,45 @@ the roaming ghosts frightened; eat them for points, and they return to the
 house as eyes. High scores are saved separately for each difficulty
 (Easy / Medium / Hard / Hell) in the browser's localStorage — the HUD's
 `HI SCORE` always shows the record for the selected difficulty.
+
+### Fruit
+
+Like the classic, each level hides **two bonus fruits** that appear when you eat
+the **70th** and **170th** dot. A fruit spawns below the ghost house, stays for
+10 seconds (blinking in its last 3), and is worth points when you walk over it.
+The fruit type — and its value — advances with the level, two levels each,
+capping at the Key:
+
+| Levels | Fruit | Points |
+|---|---|---|
+| 1–2 | Cherry | 100 |
+| 3–4 | Strawberry | 300 |
+| 5–6 | Orange | 500 |
+| 7–8 | Apple | 700 |
+| 9–10 | Melon | 1000 |
+| 11–12 | Galaxian | 2000 |
+| 13–14 | Bell | 3000 |
+| 15+ | Key | 5000 |
+
+The current level's fruit is shown in the bar below the ghost lineup. The fruit
+vanishes if you die before collecting it.
+
+### Extra life
+
+You start with 3 lives. Reaching **10,000 points** in a single game awards one
+extra life (a `1UP` pops up and the chiptune jingle plays), capped at 9 lives.
+
+### Characters (skins)
+
+Pick one of three characters on the title screen (UP/DOWN to cycle, or click a
+button; a live preview shows the current choice, including its Hell tint). The
+choice is per-session and is used for the in-game sprite and the HUD life icons.
+
+| Character | Look | Hell variant |
+|---|---|---|
+| **Pac-Man** | The classic yellow wedge | Red body |
+| **Ms. Pac-Man** | An eye, a mole below the eye/mouth, red lipstick at the mouth, and a red bowtie | Red body; the lipstick and bowtie turn blue |
+| **Pac-Man Jr** | An eye plus a propeller hat — a striped (alternating red/blue) cap with a solid top and a spinning two-blade propeller | Red body; the cap top turns blue |
 
 ### The maze
 
@@ -136,12 +196,13 @@ the Web Audio API (`js/audio.js`) — there are no audio files.
 | `js/utils.js` | Seeded PRNG (mulberry32) and math helpers |
 | `js/maze.js` | Maze generation, dead-end removal, walkability (tunnel wrap, house, door, wall) |
 | `js/pathfind.js` | BFS pathfinding: first step toward a target, nearest open tile, target normalization |
+| `js/fruit.js` | Bonus fruit: level→type progression, spawn thresholds, expiry, collection |
 | `js/entity.js` | Segment-based tile-grid mover (shared by player and ghosts) |
 | `js/player.js` | Player controller (input queue, eating) |
 | `js/ghost.js` | Ghost state machine: house, leaving, roaming, frightened, eyes, returning |
 | `js/abilities.js` | The eight ghost powers (redline, phantom, blink, slow field, cloak, blast, twin, bulwark) |
 | `js/audio.js` | Web Audio SFX + generated BGM, mute |
-| `js/input.js` | Keyboard handling |
+| `js/input.js` | Keyboard + touch (tap to play, swipe to move) handling |
 | `js/renderer.js` | Canvas rendering: maze, entities, effects, particles, popups |
 | `js/ui.js` | HUD updates, title / game-over / pause screens |
 | `js/main.js` | Game loop, mode cycle, collisions, scoring, level flow |
@@ -174,3 +235,10 @@ Headless test for the per-difficulty high scores (with a stubbed DOM +
 localStorage): per-difficulty records, persistence, no-overwrite by lower
 scores, the HUD / game-over values following the selected difficulty, and
 migration of the legacy single high score into Medium.
+
+```
+node test-input-touch.js
+```
+Headless test for the touch gesture resolver (`resolveSwipe`): tap vs. the four
+swipe directions, diagonal (dominant-axis) resolution, the ~24 px threshold
+boundary, and the equal-magnitude axis tie-break.

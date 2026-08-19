@@ -1,14 +1,19 @@
 /* PACMAN 2 — layout & styling */
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-html, body {
-  height: 100%;
-  background: #04050e;
-  color: #e8e8f0;
-  font-family: "Lucida Console", "Cascadia Mono", Consolas, monospace;
-  overflow: hidden;
-}
+ * { box-sizing: border-box; margin: 0; padding: 0; }
+ 
+ /* No tap flash on touch devices. */
+ * { -webkit-tap-highlight-color: transparent; }
+ 
+ html, body {
+   height: 100%;
+   background: #04050e;
+   color: #e8e8f0;
+   font-family: "Lucida Console", "Cascadia Mono", Consolas, monospace;
+   overflow: hidden;
+   /* Let the page own scrolling/zoom; the game canvas handles its own touch. */
+   touch-action: manipulation;
+ }
 
 body::after {
   /* subtle CRT scanlines */
@@ -25,15 +30,17 @@ body::after {
   z-index: 50;
 }
 
-#wrap {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px;
-}
+ #wrap {
+   height: 100%;
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+   justify-content: center;
+   gap: 8px;
+   /* Base padding + safe-area insets so notches don't clip the HUD/buttons. */
+   padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+            calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+ }
 
 /* ---------- top bar ---------- */
 
@@ -52,54 +59,55 @@ body::after {
 #topbar .hud span { color: #ffe600; font-weight: bold; }
 #topbar .hud:last-of-type span { color: #cfd4ff; }
 
-/* Hell difficulty: red HUD values + red Pac-Man lives (the Charger's red) */
+/* Hell difficulty: red HUD values (the Charger's red). The life icons are
+   canvases drawn with the current skin, so they tint red on their own. */
 #topbar.hell .hud span { color: #ff0000; }
-#topbar.hell .life {
-  background: conic-gradient(from 55deg, transparent 0deg 70deg, #ff0000 70deg 360deg);
-  box-shadow: 0 0 6px rgba(255, 0, 0, 0.7);
-}
 
 #lives { display: flex; gap: 5px; align-items: center; }
 
 .life {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: conic-gradient(from 55deg, transparent 0deg 70deg, #ffe600 70deg 360deg);
-  box-shadow: 0 0 6px rgba(255, 230, 0, 0.7);
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 
-#muteBtn {
-  background: #10142e;
-  color: #e8e8f0;
-  border: 1px solid #2c3a8f;
-  border-radius: 6px;
-  font-size: 14px;
-  width: 32px;
-  height: 28px;
-  cursor: pointer;
-}
-#muteBtn:hover { border-color: #4a5cff; }
-#muteBtn.muted { color: #666a88; border-color: #333a5e; }
+ #pauseBtn, #muteBtn {
+   background: #10142e;
+   color: #e8e8f0;
+   border: 1px solid #2c3a8f;
+   border-radius: 6px;
+   font-size: 14px;
+   width: 32px;
+   height: 28px;
+   cursor: pointer;
+   padding: 0;
+   line-height: 1;
+ }
+ #pauseBtn:hover, #muteBtn:hover { border-color: #4a5cff; }
+ #muteBtn.muted { color: #666a88; border-color: #333a5e; }
 
 /* ---------- stage ---------- */
 
-#stage {
-  position: relative;
-  width: min(560px, 94vw, calc((100vh - 130px) * 0.913));
-}
-
-#game {
-  display: block;
-  width: 100%;
-  aspect-ratio: 504 / 552;
-  background: #05060f;
-  border: 2px solid var(--maze-color, #1b2a8f);
-  border-radius: 8px;
-  /* --maze-color / --maze-glow are set per level from the maze colour
-     (js/main.js); the fallbacks are the classic blue. */
-  box-shadow: 0 0 24px var(--maze-glow, rgba(36, 56, 255, 0.35)), inset 0 0 40px rgba(10, 14, 60, 0.8);
-}
+ #stage {
+   position: relative;
+   width: min(560px, 94vw, calc((100vh - 130px) * 0.913));
+   /* The stage owns all touch gestures (tap + swipe) so the browser doesn't
+      also scroll/zoom while playing. */
+   touch-action: none;
+ }
+ 
+ #game {
+   display: block;
+   width: 100%;
+   aspect-ratio: 504 / 552;
+   background: #05060f;
+   border: 2px solid var(--maze-color, #1b2a8f);
+   border-radius: 8px;
+   /* --maze-color / --maze-glow are set per level from the maze colour
+      (js/main.js); the fallbacks are the classic blue. */
+   box-shadow: 0 0 24px var(--maze-glow, rgba(36, 56, 255, 0.35)), inset 0 0 40px rgba(10, 14, 60, 0.8);
+   touch-action: none;
+ }
 
 /* ---------- overlay screens ---------- */
 
@@ -135,19 +143,41 @@ body::after {
 .screen p { font-size: 14px; letter-spacing: 1px; color: #cfd4ff; }
 .screen p span { color: #ffe600; font-weight: bold; }
 
+/* Ghost powers are a collapsible <details>: the summary is the header, the
+   body is the list. Expanded by default on desktop (open attribute); collapsed
+   by default on small screens (js/main.js removes `open`). */
 .legend {
   border: 1px solid #2c3a8f;
   border-radius: 8px;
-  padding: 10px 16px;
   background: rgba(16, 20, 46, 0.7);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   font-size: 12px;
   max-width: 92%;
 }
-.legend h2 { font-size: 11px; color: #9aa2ff; letter-spacing: 3px; }
-.legend b { color: #fff; }
+.legend summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 10px 16px;
+  font-size: 11px;
+  color: #9aa2ff;
+  letter-spacing: 3px;
+  user-select: none;
+}
+.legend summary::-webkit-details-marker { display: none; }
+.legend summary::before {
+  content: "\25B8";
+  display: inline-block;
+  margin-right: 8px;
+  transition: transform 0.15s ease;
+}
+.legend[open] summary::before { transform: rotate(90deg); }
+.legend-sub { letter-spacing: 1px; color: #7d84c0; }
+.legend-body {
+  padding: 0 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.legend-body b { color: #fff; }
 
 .chip {
   display: inline-block;
@@ -158,7 +188,8 @@ body::after {
   box-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
 }
 
-.ctrl { font-size: 11px; color: #7d84c0; letter-spacing: 1px; }
+ .ctrl { font-size: 11px; color: #7d84c0; letter-spacing: 1px; }
+ .ctrl.touch { color: #5fd0a0; }
 
 /* ---------- difficulty selector (title screen) ---------- */
 
@@ -194,6 +225,42 @@ body::after {
   box-shadow: 0 0 10px rgba(255, 230, 0, 0.5);
 }
 
+/* ---------- character (skin) selector (title screen) ---------- */
+
+.skin-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.skin-preview {
+  width: 48px;
+  height: 48px;
+  background: rgba(16, 20, 46, 0.7);
+  border: 1px solid #2c3a8f;
+  border-radius: 8px;
+}
+.skin-btn {
+  background: #10142e;
+  color: #cfd4ff;
+  border: 1px solid #2c3a8f;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 1px;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s, box-shadow 0.12s;
+}
+.skin-btn:hover { border-color: #4a5cff; color: #fff; }
+.skin-btn.sel {
+  color: #ffe600;
+  border-color: #ffe600;
+  box-shadow: 0 0 10px rgba(255, 230, 0, 0.5);
+}
+
 .press {
   font-size: 15px;
   color: #fff;
@@ -216,7 +283,69 @@ body::after {
 }
 #bottombar .lg { white-space: nowrap; }
 
+/* ---------- fruit bar (below the ghost lineup) ---------- */
+
+#fruitbar {
+  width: min(560px, 94vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  opacity: 0.95;
+}
+#fruitbar .fruit-label {
+  font-size: 10px;
+  color: #9aa2ff;
+  letter-spacing: 3px;
+}
+#fruitbar .fruit {
+  color: #ffd23f;
+  white-space: nowrap;
+  text-shadow: 0 0 8px rgba(255, 210, 63, 0.4);
+}
+
+/* ---------- mobile / tablet ---------- */
+
+/* Phones: bigger tap targets, compact HUD, scrollable title so the tall
+   ghost legend fits small screens instead of overflowing. */
 @media (max-width: 560px) {
-  #topbar { flex-wrap: wrap; font-size: 10px; justify-content: center; }
-  #bottombar { flex-wrap: wrap; justify-content: center; gap: 4px; }
+  #topbar { flex-wrap: wrap; font-size: 10px; justify-content: center; gap: 6px; }
+  #topbar .hud { white-space: nowrap; }
+  #bottombar { flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 9px; }
+  #fruitbar { flex-wrap: wrap; gap: 8px; }
+
+  #pauseBtn, #muteBtn { width: 40px; height: 36px; font-size: 16px; }
+
+  /* flex-start (not center): when the legend is taller than the short,
+     portrait canvas, `center` would clip the top and it couldn't be scrolled
+     to. flex-start keeps everything reachable from the top. */
+  .screen { padding: 14px; gap: 8px; overflow-y: auto; -webkit-overflow-scrolling: touch; justify-content: flex-start; }
+  .screen h1 { font-size: clamp(26px, 9vw, 40px); letter-spacing: 2px; }
+  .screen .tag { font-size: 12px; }
+  .screen p { font-size: 13px; }
+
+  .legend { font-size: 12px; line-height: 1.5; }
+  .legend summary { font-size: 12px; color: #cfd4ff; letter-spacing: 2px; }
+  .legend-sub { display: none; }
+  .legend-body b { color: #fff; }
+
+  /* Compact buttons on small screens (smaller than desktop, not bigger). */
+  .diff-btn, .skin-btn { font-size: 10px; padding: 5px 9px; }
+  .diff-label { display: none; }
+  /* Hide the CHARACTER label + shrink the preview so PACMAN / MS PACMAN /
+     PACMAN JR all fit on one row (no wrap). */
+  .skin-row .diff-label { display: none; }
+  .skin-preview { width: 36px; height: 36px; }
+  .press { font-size: 14px; }
+}
+
+/* Short / landscape screens (e.g. a phone held sideways): give the canvas
+   more vertical room and shrink the surrounding bars. */
+@media (max-height: 520px) {
+  #wrap { gap: 4px; }
+  #stage { width: min(560px, 94vw, calc((100vh - 96px) * 0.913)); }
+  #topbar { font-size: 10px; }
+  #bottombar, #fruitbar { font-size: 9px; }
 }

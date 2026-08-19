@@ -8,6 +8,7 @@ require(J('utils.js'));
 require(J('config.js'));
 require(J('maze.js'));
 require(J('pathfind.js'));
+require(J('fruit.js'));
 
 const P2 = globalThis.P2;
 const noop = function () {};
@@ -166,6 +167,17 @@ const la = pickLineup(U.mulberry32((20260815 ^ 0x51ed270b) >>> 0));
 const lb = pickLineup(U.mulberry32((20260815 ^ 0x51ed270b) >>> 0));
 check(la.length === 4 && new Set(la.map(function (g) { return g.id; })).size === 4, 'lineup is 4 distinct ghosts');
 check(JSON.stringify(la) === JSON.stringify(lb), 'lineup is deterministic per seed');
+
+// ----------------------------------------------------------------------
+// 0b) Skins: 3 selectable characters, consistent order + default
+// ----------------------------------------------------------------------
+console.log('-- skins sanity --');
+check(C.SKINS.length === 3, '3 skins defined');
+check(new Set(C.SKINS.map(function (s) { return s.id; })).size === 3, 'skin ids are unique');
+check(C.SKINS.every(function (s) { return typeof s.name === 'string' && s.name.length > 0; }), 'every skin has a display name');
+check(JSON.stringify(C.SKIN_ORDER) === JSON.stringify(C.SKINS.map(function (s) { return s.id; })), 'SKIN_ORDER matches the SKINS ids');
+check(C.SKIN_ORDER.indexOf(C.DEFAULT_SKIN) !== -1, 'DEFAULT_SKIN is a valid skin');
+check(C.SKIN_ORDER.indexOf('pacman') !== -1 && C.SKIN_ORDER.indexOf('msspacman') !== -1 && C.SKIN_ORDER.indexOf('pacmanjr') !== -1, 'the three expected skins are present');
 
 // ----------------------------------------------------------------------
 // 1) Long run: bot plays, ghosts roam, invariants checked every frame
@@ -543,6 +555,75 @@ check(AB.speedMul(gR) === AB.scaleDef(D.redline, 'hell').speedMul,
 // A second bulwark grants fright immunity (as seen by main.js's check).
 const gB = P2.ghost.makeGhost(C.GHOSTS[2], 0, true, mazeH, rngH, 'hell', 'bulwark'); // blinker + bulwark
 check(AB.hasAbility(gB, 'bulwark'), 'hasAbility finds bulwark on the second slot');
+
+// ----------------------------------------------------------------------
+// 6) Fruit: level progression, spawn thresholds, expiry, collection
+// ----------------------------------------------------------------------
+console.log('-- fruit --');
+const FR = P2.fruit;
+
+// Level -> fruit type (two levels each, capping at Key).
+check(FR.fruitForLevel(1).id === 'cherry', 'level 1 fruit is Cherry');
+check(FR.fruitForLevel(2).id === 'cherry', 'level 2 fruit is Cherry');
+check(FR.fruitForLevel(3).id === 'strawberry', 'level 3 fruit is Strawberry');
+check(FR.fruitForLevel(7).id === 'apple', 'level 7 fruit is Apple');
+check(FR.fruitForLevel(13).id === 'bell', 'level 13 fruit is Bell');
+check(FR.fruitForLevel(15).id === 'key', 'level 15 fruit is Key');
+check(FR.fruitForLevel(99).id === 'key', 'level 99 caps at Key');
+
+// Spawn tile is always a walkable OPEN tile (anchor or nearest-open fallback).
+const mazeF = M.generate(4242);
+for (let i = 0; i < 20; i++) {
+  const mz = M.generate(1000 + i);
+  const t = FR.fruitTile(mz);
+  const ok = t && t.x >= 0 && t.x < mz.COLS && t.y >= 0 && t.y < mz.ROWS &&
+             mz.grid[t.y][t.x] === M.OPEN;
+  if (!ok) { check(false, 'fruit tile is an open tile (seed ' + (1000 + i) + ')'); break; }
+  if (i === 19) check(true, 'fruit tile is an open tile across 20 random mazes');
+}
+
+// onDotEaten spawns at the classic 70th and 170th dot, and only twice.
+function fruitGame(seed, level) {
+  const mz = M.generate(seed);
+  return { maze: mz, level: level, fruit: null, fruitIdx: 0, pelletsTotal: mz.pelletCount };
+}
+const gF = fruitGame(777, 1);
+FR.onDotEaten(gF); // 0 eaten
+check(gF.fruit === null, 'no fruit before the 70th dot');
+gF.pelletsTotal = gF.maze.pelletCount + 69; // 69 eaten
+FR.onDotEaten(gF);
+check(gF.fruit === null, 'no fruit at 69 dots');
+gF.pelletsTotal = gF.maze.pelletCount + 70; // 70 eaten
+FR.onDotEaten(gF);
+check(!!gF.fruit && gF.fruit.def.id === 'cherry', 'first fruit spawns at the 70th dot');
+check(gF.fruitIdx === 1, 'fruitIdx advances to 1 after first spawn');
+// second threshold
+gF.pelletsTotal = gF.maze.pelletCount + 170;
+FR.onDotEaten(gF);
+check(gF.fruitIdx === 2, 'second fruit spawns at the 170th dot');
+// no third fruit
+gF.pelletsTotal = gF.maze.pelletCount + 999;
+FR.onDotEaten(gF);
+check(gF.fruitIdx === 2, 'no third fruit beyond the two thresholds');
+
+// Expiry: the fruit vanishes after FRUIT_DURATION seconds.
+const gE = fruitGame(777, 1);
+FR.spawnFruit(gE, 0);
+check(!!gE.fruit, 'spawnFruit places a fruit');
+FR.updateFruit(gE, C.FRUIT_DURATION - 0.01);
+check(!!gE.fruit, 'fruit still present just before expiry');
+FR.updateFruit(gE, 0.02);
+check(gE.fruit === null, 'fruit expires after its duration');
+
+// Collection: only when the player is on the fruit tile.
+const gC = fruitGame(777, 1);
+FR.spawnFruit(gC, 0);
+const ft = FR.fruitTile(gC.maze);
+check(FR.collectFruit(gC, ft.x + 1, ft.y) === null, 'no collect when off the fruit tile');
+check(!!gC.fruit, 'fruit remains after a miss');
+const got = FR.collectFruit(gC, ft.x, ft.y);
+check(got && got.id === 'cherry', 'collect returns the fruit def on the tile');
+check(gC.fruit === null, 'fruit is cleared after collection');
 
 console.log('');
 if (failures) {

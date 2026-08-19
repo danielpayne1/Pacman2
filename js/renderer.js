@@ -13,6 +13,13 @@
       R.ctx = canvas.getContext('2d');
     },
 
+    // Draw the player (any skin) in a local frame rotated by `face`
+    // (front = +x, the mouth wedge centred on angle 0). Exposed so the
+    // title screen can render a live preview of the chosen skin.
+    drawPlayerSprite: function (ctx, skin, isHell, time, face, mouth, x, y) {
+      drawPlayerSprite(ctx, skin, isHell, time, face, mouth, x, y);
+    },
+
     // Pre-render walls/door/house to an offscreen canvas (once per level).
     buildMaze: function (maze) {
       const cv = document.createElement('canvas');
@@ -115,6 +122,15 @@
         }
       }
 
+      // ---- fruit ----
+      if (game.fruit) {
+        const f = game.fruit;
+        const fx = f.x * T + T / 2, fy = f.y * T + T / 2;
+        // Blink during the last 3 seconds before it vanishes.
+        const blink = f.dur - f.t < 3 && Math.floor(time * 4) % 2 === 0;
+        if (!blink) drawFruit(ctx, f.def.id, fx, fy);
+      }
+
       // ---- blink effect rings ----
       for (const e of game.effects) {
         if (e.type !== 'blink') continue;
@@ -210,6 +226,103 @@
     }
   };
 
+  // Classic-style fruit, drawn as small vector art (no asset files).
+  function drawFruit(ctx, id, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    switch (id) {
+      case 'cherry':
+        ctx.strokeStyle = '#3a9e3a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-3, 2); ctx.quadraticCurveTo(-1, -5, 2, -7);
+        ctx.moveTo(3, 1); ctx.quadraticCurveTo(3, -5, 2, -7);
+        ctx.stroke();
+        ctx.fillStyle = '#e02020';
+        ctx.beginPath(); ctx.arc(-3, 3, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(3, 2, 4, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'strawberry':
+        ctx.fillStyle = '#e0283a';
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.quadraticCurveTo(7, -4, 5, 3);
+        ctx.quadraticCurveTo(3, 8, 0, 9);
+        ctx.quadraticCurveTo(-3, 8, -5, 3);
+        ctx.quadraticCurveTo(-7, -4, 0, -6);
+        ctx.fill();
+        ctx.fillStyle = '#3a9e3a';
+        ctx.fillRect(-3, -8, 6, 2.5);
+        ctx.fillStyle = '#ffe600';
+        for (const s of [[-2, 1], [2, 1], [0, 4], [-2, 6], [2, 6]]) {
+          ctx.fillRect(s[0] - 0.6, s[1] - 0.6, 1.2, 1.2);
+        }
+        break;
+      case 'orange':
+        ctx.fillStyle = '#ff8c1a';
+        ctx.beginPath(); ctx.arc(0, 1, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#3a9e3a';
+        ctx.beginPath(); ctx.ellipse(0, -6, 2.5, 1.4, 0, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'apple':
+        ctx.fillStyle = '#e02020';
+        ctx.beginPath(); ctx.arc(-2.5, 2, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(2.5, 2, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#6b4226';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(1, -8); ctx.stroke();
+        ctx.fillStyle = '#3a9e3a';
+        ctx.beginPath(); ctx.ellipse(3, -6, 2.5, 1.3, -0.5, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'melon':
+        ctx.fillStyle = '#7ec850';
+        ctx.beginPath(); ctx.arc(0, 1, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#3f7a2a';
+        ctx.lineWidth = 1.2;
+        for (const s of [-1, 0, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(s * 3.5, -6);
+          ctx.quadraticCurveTo(s * 4.5, 1, s * 3.5, 8);
+          ctx.stroke();
+        }
+        break;
+      case 'galaxian':
+        ctx.fillStyle = '#9b59ff';
+        ctx.beginPath(); ctx.ellipse(0, 0, 8, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe600';
+        ctx.beginPath(); ctx.arc(-2.5, -1, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(2.5, -1, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#9b59ff';
+        ctx.fillRect(-1.5, 2, 3, 3);
+        break;
+      case 'bell':
+        ctx.fillStyle = '#ffd23f';
+        ctx.beginPath();
+        ctx.moveTo(-6, 5);
+        ctx.quadraticCurveTo(-6, -6, 0, -7);
+        ctx.quadraticCurveTo(6, -6, 6, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(-7, 5, 14, 2.5);
+        ctx.fillStyle = '#b8860b';
+        ctx.beginPath(); ctx.arc(0, 9, 1.8, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'key':
+        ctx.fillStyle = '#cfd4e8';
+        ctx.beginPath(); ctx.arc(0, -4, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#05060f';
+        ctx.beginPath(); ctx.arc(0, -4, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#cfd4e8';
+        ctx.fillRect(-1.2, -1, 2.4, 10);
+        ctx.fillRect(0, 5, 3.5, 2);
+        ctx.fillRect(0, 8, 2.5, 2);
+        break;
+    }
+    ctx.restore();
+  }
+
+  // Draw the player at (x, y). `game` supplies the skin, difficulty and the
+  // player's facing/mouth state.
   function drawPlayer(ctx, game, x, y, time) {
     const pm = game.player.mover;
     let mouth;
@@ -221,14 +334,137 @@
     } else {
       mouth = 0.14 * Math.PI * (0.6 + 0.4 * Math.sin(time * 4));
     }
-    const face = game.player.face;
+    drawPlayerSprite(ctx, game.skin, game.difficulty === 'hell', time, game.player.face, mouth, x, y);
+  }
+
+  // The shared sprite. Everything is drawn in a local frame (front = +x, the
+  // mouth wedge centred on angle 0, "up" = -y). `isHell` drives the red body
+  // and the skin's Hell colour variants. When facing left we MIRROR the sprite
+  // (flip horizontally) instead of rotating it, so the face/cap read correctly
+  // rather than appearing upside down; the mouth still points along `face`.
+  function drawPlayerSprite(ctx, skin, isHell, time, face, mouth, x, y) {
+    const r = 9.5;
+    ctx.save();
+    ctx.translate(x, y);
+    const mirrored = Math.cos(face) < 0;
+    if (mirrored) ctx.scale(-1, 1);
+    ctx.rotate(mirrored ? (Math.PI - face) : face);
+    // Body: the classic wedge. Hell: red (the Charger's red, matching the HUD).
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.arc(x, y, 9.5, face + mouth, face - mouth + Math.PI * 2);
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, r, mouth, -mouth + Math.PI * 2);
     ctx.closePath();
-    // Hell: Pac-Man is red (the Charger's red, matching the red HUD).
-    ctx.fillStyle = (game.difficulty === 'hell') ? '#ff0000' : '#ffe600';
+    ctx.fillStyle = isHell ? '#ff0000' : '#ffe600';
     ctx.fill();
+
+    if (skin === 'msspacman') drawMsPacman(ctx, isHell, mouth);
+    else if (skin === 'pacmanjr') drawPacmanJr(ctx, isHell, time);
+
+    ctx.restore();
+  }
+
+  // Ms. Pac-Man: an eye (upper-front), a mole below the eye/mouth, red
+  // lipstick on the lower lip (it moves with the mouth), and a red bowtie at
+  // the upper-back (top-left). On Hell the lipstick and bowtie turn blue
+  // (the body is already red).
+  function drawMsPacman(ctx, isHell, mouth) {
+    const accent = isHell ? '#1e6bff' : '#e0102a';
+    const r = 9.5;
+    // Eye (upper-front, on the body).
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(1.5, -5, 2.5, 3.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10124a';
+    ctx.beginPath(); ctx.arc(2.2, -4.7, 1.4, 0, Math.PI * 2); ctx.fill();
+    // Mole: a small dot below the eye / beside the mouth (toward the left).
+    ctx.fillStyle = '#10124a';
+    ctx.beginPath(); ctx.arc(0, 2.5, 0.9, 0, Math.PI * 2); ctx.fill();
+    // Lipstick on BOTH lips. Each is centred one half-length (2.0) inward from
+    // the mouth corner, so its outer tip lands exactly on the corner and it
+    // never extends past the mouth; it moves with the mouth as it opens/closes.
+    const lipR = r - 2.0;
+    const topLip = { x: lipR * Math.cos(mouth), y: -lipR * Math.sin(mouth) };
+    const botLip = { x: lipR * Math.cos(mouth), y: lipR * Math.sin(mouth) };
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.ellipse(topLip.x, topLip.y, 2.0, 0.55, -mouth, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(botLip.x, botLip.y, 2.0, 0.55, mouth, 0, Math.PI * 2);
+    ctx.fill();
+    // Bowtie: two wings meeting at a knot, at the upper-back (top-left),
+    // rotated 45 degrees to the left.
+    ctx.save();
+    ctx.translate(-5.5, -5);
+    ctx.rotate(-Math.PI / 4);
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(-3.5, -2.4); ctx.lineTo(-3.5, 2.4); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(3.5, -2.4); ctx.lineTo(3.5, 2.4); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 1.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Pac-Man Jr: an eye (upper-front) plus a propeller hat. The cap is a
+  // striped band (alternating red/blue) that sits on the upper-back of the
+  // head, centred on the head so it follows the curve; it has a solid top
+  // (red normally, blue on Hell) and a spinning two-blade propeller above it.
+  function drawPacmanJr(ctx, isHell, time) {
+    // Eye (upper-front, on the body).
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(1.5, -5, 2.5, 3.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10124a';
+    ctx.beginPath(); ctx.arc(2.2, -4.7, 1.4, 0, Math.PI * 2); ctx.fill();
+
+    // Cap: a striped annular band on the upper-back of the head, following the
+    // head's curve (centred on the head centre, so it "fits" the head).
+    const capR = 10.5, innerR = 6;
+    const a0 = 185 * Math.PI / 180, a1 = 280 * Math.PI / 180;
+    const stripes = 6;
+    for (let i = 0; i < stripes; i++) {
+      const s0 = a0 + (i / stripes) * (a1 - a0);
+      const s1 = a0 + ((i + 1) / stripes) * (a1 - a0);
+      ctx.beginPath();
+      ctx.arc(0, 0, capR, s0, s1);
+      ctx.arc(0, 0, innerR, s1, s0, true);
+      ctx.closePath();
+      ctx.fillStyle = (i % 2 === 0) ? '#e0102a' : '#1e6bff';
+      ctx.fill();
+    }
+
+    // Solid top + propeller: higher up and toward the back of the cap.
+    const topColor = isHell ? '#1e6bff' : '#e0102a';
+    const hubAng = 232.5 * Math.PI / 180;
+    const hubX = Math.cos(hubAng) * 12.5;
+    const hubY = Math.sin(hubAng) * 12.5;
+    // Stem from the cap up to the propeller hub.
+    ctx.strokeStyle = topColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(hubAng) * 10.5, Math.sin(hubAng) * 10.5);
+    ctx.lineTo(hubX, hubY);
+    ctx.stroke();
+    // Solid top disc (red normally, blue on Hell).
+    ctx.fillStyle = topColor;
+    ctx.beginPath(); ctx.arc(hubX, hubY, 2.2, 0, Math.PI * 2); ctx.fill();
+    // Spinning two-blade propeller.
+    const spin = time * 14;
+    for (const s of [0, Math.PI]) {
+      const a = spin + s;
+      const bx = hubX + Math.cos(a) * 3.5;
+      const by = hubY + Math.sin(a) * 3.5 * 0.4;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.5, 1.3, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#cfd4e8';
+      ctx.fill();
+      ctx.restore();
+    }
+    // Hub button.
+    ctx.fillStyle = '#10124a';
+    ctx.beginPath(); ctx.arc(hubX, hubY, 1.1, 0, Math.PI * 2); ctx.fill();
   }
 
   function drawGhost(ctx, g, x, y, time, pp, hell) {

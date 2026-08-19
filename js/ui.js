@@ -7,6 +7,7 @@
   // High scores are kept separately per difficulty (Easy / Medium / Hard / Hell).
   const hiscore = { easy: 0, medium: 0, hard: 0, hell: 0 };
   let curDiff = 'medium';
+  let curSkin = P2.C.DEFAULT_SKIN;
   const last = {};
 
   function loadHi() {
@@ -33,11 +34,18 @@
       score: $('score'), hiscore: $('hiscore'), level: $('level'), seed: $('seed'),
       lives: $('lives'), muteBtn: $('muteBtn'), diff: $('diff'),
       title: $('title'), gameover: $('gameover'), paused: $('paused'),
-      finalScore: $('finalScore'), finalHi: $('finalHi')
+      finalScore: $('finalScore'), finalHi: $('finalHi'),
+      previewCanvas: $('skinPreview')
     };
     loadHi();
     els.hiscore.textContent = String(hiOf(curDiff));
     els.muteBtn.addEventListener('click', function () { toggleMute(); });
+    if (els.previewCanvas && typeof els.previewCanvas.getContext === 'function') {
+      els.previewCtx = els.previewCanvas.getContext('2d');
+      if (els.previewCtx && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(previewLoop);
+      }
+    }
   }
 
   function show(screen) { // 'title' | 'gameover' | 'paused' | null
@@ -51,14 +59,55 @@
     if (last.level !== level) { els.level.textContent = String(level); last.level = level; }
     if (last.seed !== seed) { els.seed.textContent = String(seed); last.seed = seed; }
     if (last.lives !== lives) {
-      els.lives.innerHTML = '';
-      for (let i = 0; i < Math.max(0, lives - 1); i++) {
-        const s = document.createElement('span');
-        s.className = 'life';
-        els.lives.appendChild(s);
-      }
+      renderLives(lives);
       last.lives = lives;
     }
+  }
+
+  // Render the remaining lives as small canvases drawn with the current skin,
+  // so the HUD icons match the chosen character (including the Hell red tint).
+  function renderLives(lives) {
+    const isHell = curDiff === 'hell';
+    const t = performance.now() / 1000;
+    els.lives.innerHTML = '';
+    for (let i = 0; i < Math.max(0, lives - 1); i++) {
+      const cv = document.createElement('canvas');
+      cv.className = 'life';
+      cv.width = 18; cv.height = 18;
+      const c = typeof cv.getContext === 'function' ? cv.getContext('2d') : null;
+      if (c) {
+        c.translate(9, 9);
+        c.scale(0.72, 0.72);
+        P2.renderer.drawPlayerSprite(c, curSkin, isHell, t, 0, 0.3 * Math.PI, 0, 0);
+      }
+      els.lives.appendChild(cv);
+    }
+  }
+
+  // Highlight the selected skin on the title screen and refresh the HUD life
+  // icons so they match. The live preview picks up `curSkin` on its own.
+  function setSkin(s) {
+    if (P2.C.SKIN_ORDER.indexOf(s) === -1) s = P2.C.DEFAULT_SKIN;
+    curSkin = s;
+    const btns = document.querySelectorAll('#title .skin-btn');
+    for (const b of btns) b.classList.toggle('sel', b.dataset.skin === s);
+    renderLives(last.lives || P2.C.START_LIVES);
+  }
+
+  // Animated preview of the chosen skin on the title screen (mouth wiggle +
+  // spinning propeller). Only draws while the title is on screen.
+  function previewLoop(ts) {
+    requestAnimationFrame(previewLoop);
+    if (!els.previewCanvas || els.title.classList.contains('hidden')) return;
+    const c = els.previewCtx;
+    const t = ts / 1000;
+    c.clearRect(0, 0, 72, 72);
+    c.save();
+    c.translate(36, 36);
+    c.scale(2.2, 2.2);
+    const mouth = 0.14 * Math.PI * (0.6 + 0.4 * Math.sin(t * 4));
+    P2.renderer.drawPlayerSprite(c, curSkin, curDiff === 'hell', t, 0, mouth, 0, 0);
+    c.restore();
   }
 
   function setHigh(d, v) {
@@ -91,6 +140,17 @@
     }
   }
 
+  // Show this level's two fruits (icon + points) in the bottom bar, below
+  // the ghost lineup. The classic fruit appears at the 70th and 170th dot.
+  function setFruit(level) {
+    const C = P2.C;
+    const f = P2.fruit ? P2.fruit.fruitForLevel(level) : C.FRUITS[0];
+    const slots = document.querySelectorAll('#fruitbar .fruit');
+    for (let i = 0; i < slots.length; i++) {
+      slots[i].textContent = f.icon + ' ' + f.name + ' \u00B7 ' + f.pts;
+    }
+  }
+
   // Highlight the selected difficulty on the title screen and show it in
   // the HUD.
   function setDifficulty(d) {
@@ -120,7 +180,9 @@
     setHigh: setHigh,
     setFinal: setFinal,
     setLineup: setLineup,
+    setFruit: setFruit,
     setDifficulty: setDifficulty,
+    setSkin: setSkin,
     toggleMute: toggleMute,
     getHigh: function (d) { return hiOf(d || curDiff); }
   };

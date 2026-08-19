@@ -164,6 +164,11 @@
     select: function () {
       tone({ type: 'square', freq: 660, end: 880, dur: 0.07, gain: 0.14 });
     },
+    fruit: function () {
+      const t = now();
+      tone({ type: 'square', freq: 880, time: t, dur: 0.08, gain: 0.16 });
+      tone({ type: 'square', freq: 1175, time: t + 0.09, dur: 0.12, gain: 0.16 });
+    },
     waka: function (on) {
       tone({ type: 'square', freq: on ? 320 : 480, dur: 0.05, gain: 0.05 });
     }

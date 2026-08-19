@@ -35,7 +35,38 @@
     POWER_PTS: 50,
     GHOST_PTS: [200, 400, 800, 1600],
     START_LIVES: 3,
+    MAX_LIVES: 9,
     EXTRA_LIFE_PTS: 10000,
+
+    // Fruit: classic progression, two levels per fruit, capping at Key.
+    // A fruit appears when the 70th and 170th dot is eaten (FRUIT_PELLET_AT),
+    // below the ghost house (FRUIT_TILE; nearest open tile if that is a wall),
+    // and stays for FRUIT_DURATION seconds.
+    FRUITS: [
+      { id: 'cherry',     name: 'Cherry',     pts: 100,  icon: '\u{1F352}' },
+      { id: 'strawberry', name: 'Strawberry', pts: 300,  icon: '\u{1F353}' },
+      { id: 'orange',     name: 'Orange',     pts: 500,  icon: '\u{1F34A}' },
+      { id: 'apple',      name: 'Apple',      pts: 700,  icon: '\u{1F34E}' },
+      { id: 'melon',      name: 'Melon',      pts: 1000, icon: '\u{1F348}' },
+      { id: 'galaxian',   name: 'Galaxian',   pts: 2000, icon: '\u{1F47E}' },
+      { id: 'bell',       name: 'Bell',       pts: 3000, icon: '\u{1F514}' },
+      { id: 'key',        name: 'Key',        pts: 5000, icon: '\u{1F511}' }
+    ],
+    FRUIT_PELLET_AT: [70, 170],
+    FRUIT_DURATION: 10,
+    FRUIT_TILE: { c: 10, r: 10 },
+
+    // Player skins (selectable on the title screen). 'pacman' is the classic
+    // look. 'msspacman' adds an eye, a mole, red lipstick and a bowtie (blue
+    // lipstick/bowtie + red body on Hell). 'pacmanjr' adds an eye and a
+    // propeller hat (striped cap + solid top; red top normally, blue on Hell).
+    SKINS: [
+      { id: 'pacman',    name: 'PACMAN' },
+      { id: 'msspacman', name: 'MS PACMAN' },
+      { id: 'pacmanjr',  name: 'PACMAN JR' }
+    ],
+    SKIN_ORDER: ['pacman', 'msspacman', 'pacmanjr'],
+    DEFAULT_SKIN: 'pacman',
 
     // Layout anchors (tile coords)
     TUNNEL_ROW: 11,
