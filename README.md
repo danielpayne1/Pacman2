@@ -59,10 +59,12 @@ with touch:
 
  A swipe is any touch that moves more than ~24 px — the dominant axis decides
  the direction (a mostly-horizontal swipe turns left/right, a mostly-vertical
- one turns up/down). A touch that moves less than that is a tap. The title's
- difficulty/character buttons keep their own taps, and the on-screen ⏸ button
- pauses. Keyboard controls still work exactly as before, so desktop is
- unaffected.
+ one turns up/down), and the direction fires the instant your finger crosses
+ that threshold, so it feels immediate (no need to finish the gesture or lift
+ your finger). A touch that moves less than that is a tap. The title's
+ difficulty/character buttons and the collapsible "Ghost Powers" panel keep
+ their own taps, and the on-screen ⏸ button pauses. Keyboard controls still
+ work exactly as before, so desktop is unaffected.
 
  Direction input is buffered for a short window (~0.5 s), so a turn can be
 pre-pressed just before a junction; a stale tap expires instead of firing as a

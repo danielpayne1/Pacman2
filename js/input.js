@@ -13,6 +13,7 @@
   let desired = null;   // {x, y} of the most recent direction press
   let pressedAt = 0;    // performance.now()/1000 of that press
   let touchStart = null;// {x, y, target} of the active touch
+  let touchConsumed = false; // true once this gesture fired a swipe direction
   const held = {};      // e.key -> true while that key is down
   const cbs = {};
 
@@ -87,31 +88,41 @@
     window.addEventListener('pointerdown', function () { P2.audio.unlock(); });
 
     // ---- touch: tap to select/play, swipe to move ----
+    // A swipe fires the moment the finger crosses SWIPE_THRESHOLD (during
+    // touchmove), so it feels immediate — no need to finish the gesture or
+    // lift your finger. A touch that never crosses the threshold is a tap,
+    // resolved on release.
     const stage = document.getElementById('stage');
     if (stage) {
       stage.addEventListener('touchstart', function (e) {
         P2.audio.unlock();
         const t = e.changedTouches[0];
-        if (t) touchStart = { x: t.clientX, y: t.clientY, target: e.target };
+        if (t) {
+          touchStart = { x: t.clientX, y: t.clientY, target: e.target };
+          touchConsumed = false;
+        }
+      }, { passive: true });
+      stage.addEventListener('touchmove', function (e) {
+        if (!touchStart || touchConsumed) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        const res = resolveSwipe(touchStart.x, touchStart.y, t.clientX, t.clientY);
+        if (res.type === 'tap') return; // not far enough yet
+        desired = res.dir;
+        pressedAt = performance.now() / 1000;
+        touchConsumed = true; // one direction per gesture
       }, { passive: true });
       stage.addEventListener('touchend', function (e) {
         if (!touchStart) return;
         const start = touchStart;
         touchStart = null;
-        const t = e.changedTouches[0];
-        if (!t) return;
+        if (touchConsumed) return; // already handled as a swipe
         // Let the title's difficulty/character buttons and the collapsible
         // "Ghost Powers" <details> handle their own taps (the <summary>
         // toggles natively); a tap inside them must not also start the game.
         if (start.target && start.target.closest &&
             (start.target.closest('button') || start.target.closest('details'))) return;
-        const res = resolveSwipe(start.x, start.y, t.clientX, t.clientY);
-        if (res.type === 'tap') {
-          if (cbs.tap) cbs.tap();
-        } else {
-          desired = res.dir;
-          pressedAt = performance.now() / 1000;
-        }
+        if (cbs.tap) cbs.tap();
       }, { passive: true });
     }
   }
